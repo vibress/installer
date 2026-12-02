@@ -39,3 +39,15 @@ trust, current release authority, safe extraction and full-stack installation
 remain separate gates. Node.js is not required for this preparation tool.
 
 [العربية](PREPARE_INSTALL.ar.md) · [Release readiness](READINESS.md)
+
+## Optional single-command bootstrap preparation
+
+Append `--bootstrap` to the same preparation command to also prepare a private
+copy of the Core installer. This mode requires Python 3.11+ in addition to the
+existing prerequisites, and verifies the bundle again using the fixed Cosign
+identity. See [bootstrap contract and limitations](BOOTSTRAP.md).
+Default behavior and stdout remain unchanged. With the flag, stdout returns
+only the final private bootstrap directory; the intermediate verified staging
+path is reported on stderr and retained for recovery if handoff fails. Both
+directories are retained after success; plan for additional disk usage and
+remove them only when no longer needed. No installer execution occurs.

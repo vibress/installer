@@ -70,3 +70,13 @@ signature bypass and preserves their exit codes. It does not extract, execute,
 install, or deploy anything. See the [English guide](docs/PREPARE_INSTALL.md)
 or [الدليل العربي](docs/PREPARE_INSTALL.ar.md) for the required release pins
 and preparation instructions. Actual installation remains release-gated.
+
+## Verified bootstrap handoff (preview)
+
+The optional Python 3.11+ helper prepares a private copy of the Core installer
+from a verified staged release without executing it. See [English guide](docs/BOOTSTRAP.md)
+and [الدليل العربي](docs/BOOTSTRAP.ar.md). Actual installation remains release-gated.
+
+For an opt-in combined preflight, download and bootstrap preparation, append
+`--bootstrap` to the documented preparation command (Python 3.11+ required).
+The default preparation behavior is unchanged; neither mode installs Core.
