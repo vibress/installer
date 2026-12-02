@@ -24,3 +24,27 @@ No download URL, package name, install command or compatibility claim is adverti
 ## License
 
 Proposed MIT license: see [LICENSE.proposed](LICENSE.proposed). Adoption and publication require the repository owner's decision.
+
+## Read-only installation preflight (preview)
+
+From this repository checkout, run:
+
+```sh
+bash bin/vibress-preflight --dir /opt/vibress
+bash bin/vibress-preflight --lang ar --dir /opt/vibress
+```
+
+The checker does not install packages, download code, create an installation
+folder, or start containers. It checks Linux host architecture, local tools,
+Docker Engine reachability and Compose, the target filesystem and reported host
+RAM. Docker queries use the configured Docker context. A passing result is not
+release approval, production sizing guidance, or a guarantee that an install
+will succeed. No Node.js is needed by this checker.
+
+See [English preflight guide](docs/PREFLIGHT.md) or [الدليل العربي](docs/PREFLIGHT.ar.md).
+The optional local installer digest check requires an independently authenticated
+release digest; it does not verify signatures or execute the file. The signed
+Core distribution remains the only authority for the actual installation.
+
+Validation: `bash -n bin/vibress-preflight` and
+`python3 -B -m unittest discover -s tests -v` (Python is test-only).
