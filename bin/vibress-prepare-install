@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Thin operator entrypoint; preparation only, never extracts or executes a release.
+set -euo pipefail
+version='' revision='' descriptor_pin='' output_parent='' install_dir=/opt/vibress lang=en
+usage() {
+  cat <<'HELP'
+Usage: bash bin/vibress-prepare-install --version X.Y.Z --revision SHA40
+       --descriptor-sha256 SHA256 --output-parent /existing/private/directory
+       [--dir /absolute/install/path] [--lang en|ar]
+Runs read-only preflight, then stages an independently approved signed release.
+Requires a current authenticated approval. Does not extract or install anything.
+Exit codes: 0 prepared; 1 staging failed; 2 invalid input; 4 prerequisites failed.
+HELP
+}
+invalid() { printf '%s\n' 'Invalid arguments. See --help.' >&2; exit 2; }
+declare -A seen=()
+while (($#)); do
+  case "$1" in
+    --help|-h) usage; exit 0 ;;
+    --version|--revision|--descriptor-sha256|--output-parent|--dir|--lang)
+      (($# >= 2)) && [[ -n "$2" && "$2" != --* && -z "${seen[$1]:-}" ]] || invalid
+      seen[$1]=1
+      case "$1" in
+        --version) version=$2 ;;
+        --revision) revision=$2 ;;
+        --descriptor-sha256) descriptor_pin=$2 ;;
+        --output-parent) output_parent=$2 ;;
+        --dir) install_dir=$2 ;;
+        --lang) lang=$2 ;;
+      esac
+      shift 2 ;;
+    *) invalid ;;
+  esac
+done
+# Reject incomplete or ambiguous requests before contacting Docker or the network.
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && ${#version} -le 40 ]] || invalid
+[[ "$revision" =~ ^[0-9a-f]{40}$ && "$descriptor_pin" =~ ^[0-9a-f]{64}$ ]] || invalid
+[[ "$output_parent" == /* && ! "$output_parent" =~ [[:cntrl:]] ]] || invalid
+[[ "$install_dir" == /* && ! "$install_dir" =~ [[:cntrl:]] && "$lang" =~ ^(en|ar)$ ]] || invalid
+# Resolve sibling scripts from this reviewed checkout, not PATH or caller CWD.
+script_dir=${BASH_SOURCE[0]%/*}
+[[ "$script_dir" != "${BASH_SOURCE[0]}" ]] || script_dir=.
+script_dir=$(CDPATH= cd -- "$script_dir" && pwd -P) || exit 4
+for helper in vibress-preflight vibress-fetch-release; do
+  [[ -f "$script_dir/$helper" && -r "$script_dir/$helper" ]] || { printf 'Missing helper: %s\n' "$helper" >&2; exit 4; }
+done
+# Preserve stdout for the fetch helper's staging path. Propagate failures as-is.
+"$BASH" "$script_dir/vibress-preflight" --dir "$install_dir" --lang "$lang" --prepare-release >&2
+exec "$BASH" "$script_dir/vibress-fetch-release" --version "$version" --revision "$revision" \
+  --descriptor-sha256 "$descriptor_pin" --output-parent "$output_parent" --lang "$lang"

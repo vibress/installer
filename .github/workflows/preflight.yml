@@ -1,0 +1,27 @@
+name: Installer preflight checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/installer-preflight]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify shell syntax and isolated fixtures
+        run: |
+          bash -n bin/vibress-preflight
+          bash -n bin/vibress-fetch-release
+          bash -n bin/vibress-prepare-install
+          command -v jq
+          python3 -B -m unittest discover -s tests -v
