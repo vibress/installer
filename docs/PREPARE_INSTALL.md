@@ -1,0 +1,40 @@
+# Prepare a verified installation — preview
+
+This single entrypoint combines the existing read-only server preflight and
+signed release staging helper. It never extracts archives, runs the Core
+installer, starts containers or changes an installation. A successful result
+means preparation only, not installation or release approval.
+
+Use a reviewed checkout on a trusted Linux host. The target path must be
+writable or have a writable existing ancestor. Prepare a private, caller-owned
+staging parent with trusted ancestors. See [preflight](PREFLIGHT.md) and
+[release staging](FETCH_RELEASE.md) for the full tool requirements and limits.
+
+Obtain the exact stable release version, source revision and descriptor
+SHA-256 from an independently authenticated, current owner-approved record;
+confirm that the approval is not revoked. The placeholders below are not
+defaults or a claim that a compatible release is available.
+
+```sh
+mkdir -m 700 "$HOME/vibress-release-staging"
+bash bin/vibress-prepare-install \
+  --dir /opt/vibress \
+  --version "$APPROVED_VERSION" \
+  --revision "$APPROVED_REVISION" \
+  --descriptor-sha256 "$APPROVED_DESCRIPTOR_SHA256" \
+  --output-parent "$HOME/vibress-release-staging"
+```
+
+Choose a fresh parent path for the mkdir command; the helper itself accepts an
+existing private parent. If preflight fails, no release download is attempted.
+If verification fails, staging cleans its own incomplete directory. A successful
+invocation prints the private staging directory on stdout; status and errors
+are on stderr. The wrapper forwards helper exit codes and has no signature
+bypass. Use `--lang ar` for Arabic summaries.
+
+Continue only with the approved release's installation instructions. No signed
+release has been confirmed available under this contract. Actual bootstrap
+trust, current release authority, safe extraction and full-stack installation
+remain separate gates. Node.js is not required for this preparation tool.
+
+[العربية](PREPARE_INSTALL.ar.md) · [Release readiness](READINESS.md)

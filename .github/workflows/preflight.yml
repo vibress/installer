@@ -22,5 +22,6 @@ jobs:
         run: |
           bash -n bin/vibress-preflight
           bash -n bin/vibress-fetch-release
+          bash -n bin/vibress-prepare-install
           command -v jq
           python3 -B -m unittest discover -s tests -v

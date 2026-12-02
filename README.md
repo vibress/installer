@@ -61,3 +61,12 @@ See [English staging guide](docs/FETCH_RELEASE.md) or [الدليل العربي
 No compatible signed release is confirmed available yet. This is not a
 one-command production installer. The trusted release record, revocation check,
 actual publisher identity and release-asset handoff must be approved separately.
+
+## Combined installation preparation (preview)
+
+`bin/vibress-prepare-install` runs preflight first, then stages the explicitly
+approved signed release. It invokes the existing helpers without adding a
+signature bypass and preserves their exit codes. It does not extract, execute,
+install, or deploy anything. See the [English guide](docs/PREPARE_INSTALL.md)
+or [الدليل العربي](docs/PREPARE_INSTALL.ar.md) for the required release pins
+and preparation instructions. Actual installation remains release-gated.
