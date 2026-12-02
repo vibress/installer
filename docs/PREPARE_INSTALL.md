@@ -9,6 +9,7 @@ Use a reviewed checkout on a trusted Linux host. The target path must be
 writable or have a writable existing ancestor. Prepare a private, caller-owned
 staging parent with trusted ancestors. See [preflight](PREFLIGHT.md) and
 [release staging](FETCH_RELEASE.md) for the full tool requirements and limits.
+The entrypoint enables `--prepare-release` so missing staging dependencies are reported before download.
 
 Obtain the exact stable release version, source revision and descriptor
 SHA-256 from an independently authenticated, current owner-approved record;

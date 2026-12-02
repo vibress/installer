@@ -15,6 +15,9 @@ bash bin/vibress-preflight --lang ar --dir /opt/vibress
 [دليل الاستضافة الذاتية للإصدار v1.1.0](https://github.com/vibress/vibress/blob/v1.1.0/docs/deployment/SELF_HOSTING.md)
 حدودًا أعلى. تحقق أيضًا من مساحة تخزين Docker وحدود ذاكرة الحاويات وسياق Docker
 البعيد إن وجد. لا تحتاج الأداة إلى Node.js. الملخص بالعربية، وتفاصيل الفحوص بالإنجليزية.
+تحتاج استعلامات Docker ونظام الملفات إلى GNU timeout بمهلة 10 ثوانٍ ومهلة إنهاء قسري ثانيتين. يتحقق الخيار
+`--prepare-release` أيضًا من أدوات التجهيز الموقّع، ومنها jq وGNU sha256sum،
+مع بقاء shasum بديلًا في الفحص المستقل.
 
 ## معالجة الأخطاء
 

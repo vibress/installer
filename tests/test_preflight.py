@@ -16,7 +16,7 @@ class PreflightTests(unittest.TestCase):
         self.tools = self.root / 'bin'
         self.tools.mkdir()
         # Fixed commands, never host Docker, and deterministic disk/RAM fixtures.
-        for command in ('openssl', 'curl', 'cosign', 'tar', 'sed', 'grep', 'tr', 'head'):
+        for command in ('openssl', 'curl', 'cosign', 'tar', 'sed', 'grep', 'tr', 'head', 'jq', 'mktemp', 'rm', 'wc', 'chmod', 'stat'):
             self.stub(command, 'exit 0')
         self.stub('uname', 'case "$1" in -s) echo Linux;; -m) echo x86_64;; esac')
         self.stub('docker', 'case "$1" in info) echo 24.0.9;; compose) echo v2.30.0;; *) exit 99;; esac')
@@ -28,6 +28,10 @@ class PreflightTests(unittest.TestCase):
         if not real:
             self.skipTest('sha256sum required for test fixtures')
         (self.tools / 'sha256sum').symlink_to(real)
+        timeout = shutil.which('timeout')
+        if not timeout:
+            self.skipTest('GNU timeout required for test fixtures')
+        (self.tools / 'timeout').symlink_to(timeout)
         self.env = dict(os.environ, PATH=str(self.tools))
         self.target = self.root / 'not-created' / 'vibress'
 
@@ -37,7 +41,7 @@ class PreflightTests(unittest.TestCase):
         p.chmod(0o755)
 
     def run_check(self, *args):
-        return subprocess.run(['/bin/bash', str(SCRIPT), '--dir', str(self.target), *args], env=self.env, text=True, capture_output=True)
+        return subprocess.run(['/bin/bash', str(SCRIPT), '--dir', str(self.target), *args], env=self.env, text=True, capture_output=True, timeout=40)
 
     def test_pass_without_mutation(self):
         p = self.run_check()
@@ -50,6 +54,47 @@ class PreflightTests(unittest.TestCase):
         p = self.run_check()
         self.assertEqual(p.returncode, 4)
         self.assertIn('Missing: cosign', p.stderr)
+
+    def test_prepare_release_checks_staging_dependencies(self):
+        self.assertEqual(self.run_check('--prepare-release').returncode, 0)
+        (self.tools / 'jq').unlink()
+        self.assertEqual(self.run_check().returncode, 0)
+        p = self.run_check('--prepare-release')
+        self.assertEqual(p.returncode, 4)
+        self.assertIn('Missing release staging prerequisite: jq', p.stderr)
+
+    def test_prepare_requires_sha256sum_but_standalone_allows_shasum(self):
+        (self.tools / 'sha256sum').unlink()
+        self.stub('shasum', 'exit 0')
+        self.assertEqual(self.run_check().returncode, 0)
+        p = self.run_check('--prepare-release')
+        self.assertEqual(p.returncode, 4)
+        self.assertIn('Missing release staging prerequisite: sha256sum', p.stderr)
+
+    def test_missing_timeout_never_queries_docker(self):
+        (self.tools / 'timeout').unlink()
+        marker = self.root / 'docker-called'
+        self.stub('docker', f'echo called > "{marker}"')
+        p = self.run_check()
+        self.assertEqual(p.returncode, 4)
+        self.assertIn('Missing: timeout', p.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_timed_out_docker_fails_preflight(self):
+        (self.tools / 'timeout').unlink()
+        self.stub('timeout', '[[ "$1 $2" == "--kill-after=2s 10s" ]] || exit 99; shift 2; [[ "$1" != docker ]] || exit 124; exec "$@"')
+        p = self.run_check()
+        self.assertEqual(p.returncode, 4)
+        self.assertIn('reachable within 10 seconds', p.stderr)
+        self.assertIn('respond within 10 seconds', p.stderr)
+
+    def test_real_timeout_bounds_unresponsive_docker(self):
+        self.stub('docker', 'case "$1" in info) exec /bin/sleep 60;; compose) echo v2.30.0;; esac')
+        p = subprocess.run(['/bin/bash', str(SCRIPT), '--dir', str(self.target)],
+                           env=self.env, text=True, capture_output=True, timeout=18)
+        self.assertEqual(p.returncode, 4)
+        self.assertIn('reachable within 10 seconds', p.stderr)
+        self.assertFalse(self.target.exists())
 
     def test_unreachable_docker(self):
         self.stub('docker', 'exit 1')

@@ -43,7 +43,7 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, '/private/staged\n')
         self.assertIn('checks', result.stderr)
-        self.assertEqual(self.events(), ['preflight', '--dir', str(self.target), '--lang', 'ar',
+        self.assertEqual(self.events(), ['preflight', '--dir', str(self.target), '--lang', 'ar', '--prepare-release',
                                         'fetch', *self.args[:8], '--lang', 'ar'])
         self.assertFalse(self.target.exists())
         self.assertFalse(self.parent.exists())

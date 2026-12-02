@@ -15,7 +15,11 @@ The last two are preliminary candidate checks, not production capacity targets.
 For example, the published [v1.1.0 self-hosting guide](https://github.com/vibress/vibress/blob/v1.1.0/docs/deployment/SELF_HOSTING.md)
 specifies higher minimum RAM and storage; use the requirements for your chosen
 release. A remote Docker context, cgroup limit or separate Docker storage volume
-may change the resources actually available. Verify those separately.
+may change the resources actually available. Verify those separately. Docker and
+filesystem queries require GNU timeout and have a 10-second deadline (with a
+2-second forced termination grace period). Use `--prepare-release` to check
+all additional signed staging commands, including jq and GNU sha256sum.
+Standalone preflight still accepts shasum as an alternative.
 
 ## Fix failures
 

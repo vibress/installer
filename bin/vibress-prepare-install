@@ -45,6 +45,6 @@ for helper in vibress-preflight vibress-fetch-release; do
   [[ -f "$script_dir/$helper" && -r "$script_dir/$helper" ]] || { printf 'Missing helper: %s\n' "$helper" >&2; exit 4; }
 done
 # Preserve stdout for the fetch helper's staging path. Propagate failures as-is.
-"$BASH" "$script_dir/vibress-preflight" --dir "$install_dir" --lang "$lang" >&2
+"$BASH" "$script_dir/vibress-preflight" --dir "$install_dir" --lang "$lang" --prepare-release >&2
 exec "$BASH" "$script_dir/vibress-fetch-release" --version "$version" --revision "$revision" \
   --descriptor-sha256 "$descriptor_pin" --output-parent "$output_parent" --lang "$lang"
