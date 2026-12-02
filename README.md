@@ -48,3 +48,16 @@ Core distribution remains the only authority for the actual installation.
 
 Validation: `bash -n bin/vibress-preflight` and
 `python3 -B -m unittest discover -s tests -v` (Python is test-only).
+
+## Verified release staging (preview)
+
+`bin/vibress-fetch-release` stages an explicitly approved stable release from
+Core GitHub Releases into a new private directory. It requires an independently
+authenticated descriptor SHA-256 and exact source revision, verifies the Cosign
+signer, checks the signed metadata and archive digest, and never extracts or
+executes downloaded files. It requires curl, Cosign, jq and GNU coreutils.
+
+See [English staging guide](docs/FETCH_RELEASE.md) or [الدليل العربي](docs/FETCH_RELEASE.ar.md).
+No compatible signed release is confirmed available yet. This is not a
+one-command production installer. The trusted release record, revocation check,
+actual publisher identity and release-asset handoff must be approved separately.

@@ -21,4 +21,6 @@ jobs:
       - name: Verify shell syntax and isolated fixtures
         run: |
           bash -n bin/vibress-preflight
+          bash -n bin/vibress-fetch-release
+          command -v jq
           python3 -B -m unittest discover -s tests -v

@@ -17,3 +17,14 @@ Before exposing a bootstrap URL, define and verify trust for the bootstrap scrip
 Core builds and signs artifacts; this repository owns onboarding, version selection and a thin approved delivery seam. The eventual bootstrap must delegate to the released installer and preserve failure exit codes. Never publish a bootstrap until signed assets and both architecture installation evidence are available.
 
 Source-based self-hosting remains supported through Core's documented path. No bootstrap executable is provided by this foundation.
+
+## Download-only delivery seam (preview)
+
+The candidate Core publisher places `scripts/install.sh` within the signed
+archive rather than providing a confirmed standalone installer asset. The
+[release staging helper](FETCH_RELEASE.md) stages the descriptor, signature,
+certificate and archive using an independent approved descriptor pin and the
+candidate's exact keyless publisher identity. Its checksum list is generated
+locally from verified bytes. It does not execute or extract the archive, adopt
+a trust policy, or replace Core's release verifier. A live approved asset
+handoff and actual keyless signature verification remain required before launch.
