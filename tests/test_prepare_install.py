@@ -72,6 +72,61 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(self.run_prepare().returncode, 4)
         self.assertEqual(self.events(), [])
 
+    def bootstrap_fixture(self):
+        scripts = self.root / 'scripts'
+        scripts.mkdir()
+        helper = scripts / 'prepare_bootstrap.py'
+        helper.write_text(
+            "import os,sys\n"
+            "with open(os.environ['CALLS'],'a') as f: f.write('bootstrap\\n'+'\\n'.join(sys.argv[1:])+'\\n')\n"
+            "if os.environ.get('BOOTSTRAP_EXIT'): sys.exit(int(os.environ['BOOTSTRAP_EXIT']))\n"
+            "print('/private/bootstrap')\n"
+        )
+        return helper
+
+    def test_bootstrap_orders_all_helpers_and_returns_final_path(self):
+        self.bootstrap_fixture()
+        r = self.run_prepare(self.args + ['--bootstrap'])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, '/private/bootstrap\n')
+        self.assertIn('/private/staged', r.stderr)
+        self.assertEqual(self.events(), ['preflight', '--dir', str(self.target), '--lang', 'ar', '--prepare-release',
+                          'fetch', *self.args[:8], '--lang', 'ar', 'bootstrap', '--stage', '/private/staged',
+                          '--output-parent', str(self.parent), *self.args[:6]])
+        self.assertFalse(self.target.exists())
+
+    def test_bootstrap_failure_propagates_and_reports_stage(self):
+        self.bootstrap_fixture()
+        r = self.run_prepare(self.args + ['--bootstrap'], BOOTSTRAP_EXIT='7')
+        self.assertEqual(r.returncode, 7)
+        self.assertEqual(r.stdout, '')
+        self.assertIn('/private/staged', r.stderr)
+
+    def test_bootstrap_not_called_after_failed_fetch(self):
+        self.bootstrap_fixture()
+        r = self.run_prepare(self.args + ['--bootstrap'], FETCH_EXIT='1')
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout, '')
+        self.assertNotIn('bootstrap', self.events())
+
+    def test_bootstrap_missing_helper_fails_before_preflight(self):
+        r = self.run_prepare(self.args + ['--bootstrap'])
+        self.assertEqual(r.returncode, 4)
+        self.assertEqual(self.events(), [])
+
+    def test_duplicate_bootstrap_rejected(self):
+        self.bootstrap_fixture()
+        self.assertEqual(self.run_prepare(self.args + ['--bootstrap', '--bootstrap']).returncode, 2)
+        self.assertEqual(self.events(), [])
+
+    def test_invalid_stage_output_rejected(self):
+        self.bootstrap_fixture()
+        self.stub('vibress-fetch-release', 'printf "/first\\n/second\\n"')
+        r = self.run_prepare(self.args + ['--bootstrap'])
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout, '')
+        self.assertNotIn('bootstrap', self.events())
+
     def test_help_does_not_run_helpers(self):
         result = self.run_prepare(['--help'])
         self.assertEqual(result.returncode, 0)
