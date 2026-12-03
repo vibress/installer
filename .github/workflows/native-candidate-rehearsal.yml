@@ -1,0 +1,123 @@
+name: Isolated native candidate rehearsal
+
+# One-off, pinned candidate. No push/PR trigger and no production release authority.
+on:
+  workflow_dispatch:
+    inputs:
+      approved_key_fingerprint:
+        description: Independently approved test public-key DER SHA-256
+        required: true
+        type: string
+      approval_reference:
+        description: Owner decision reference (not a secret)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-native-candidate-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  native-rehearsal:
+    if: github.repository == 'vibress/installer' && github.ref == 'refs/heads/main'
+    environment: isolated-acceptance
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Check explicit approval inputs and native architecture
+        env:
+          APPROVED_KEY: ${{ inputs.approved_key_fingerprint }}
+          APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_KEY" == bcadb3907205d8d3f7c781aee27e25ec03984baf78c432de86846b06a2dee4c1 ]]
+          [[ "$APPROVAL_REFERENCE" =~ ^[A-Za-z0-9._:/#-]{1,300}$ ]]
+          [[ $(uname -s) == Linux && $EUID != 0 ]]
+          case "$(uname -m):$EXPECTED_ARCH" in x86_64:amd64|aarch64:arm64) ;; *) exit 2 ;; esac
+          # Input equality is not authority: the protected environment reviewer
+          # must independently verify the decision and artifact/key identity.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: vibress/installer
+          ref: bf9825534203664af3738dd64732397d69a22e65
+          path: pinned-installer
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: vibress/cli
+          ref: 3f39ded5933ed1013c2cf501cc5e8992d4ec98da
+          path: pinned-cli
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.3'
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac
+      - name: Download original artifact ZIP (read-only cross-repository credential)
+        env:
+          GH_TOKEN: ${{ secrets.VIBRESS_CANDIDATE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GH_TOKEN:?Configure a read-only Actions artifact credential in isolated-acceptance}"
+          gh api repos/vibress/vibress/actions/artifacts/15765517793 --jq '.id == 15765517793 and .expired == false and .size_in_bytes == 34723 and .digest == "sha256:d0ad027cf169dce224fa1dc0975b4844998c648310c532f61bb799d6ff0f4b55" and .workflow_run.id == 47185684495 and .workflow_run.head_sha == "f674de8cfefa869864f289bd7b9ccc0705ec0bcb"' | grep -Fx true
+          timeout --kill-after=5s 120s gh api repos/vibress/vibress/actions/artifacts/15765517793/zip > "$RUNNER_TEMP/vibress-candidate.zip"
+          [[ $(wc -c < "$RUNNER_TEMP/vibress-candidate.zip") == 34723 ]]
+          printf '%s  %s\n' d0ad027cf169dce224fa1dc0975b4844998c648310c532f61bb799d6ff0f4b55 "$RUNNER_TEMP/vibress-candidate.zip" | sha256sum -c -
+      - name: Verify and run non-mutating native subset
+        env:
+          APPROVED_KEY: ${{ inputs.approved_key_fingerprint }}
+          APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export TMPDIR
+          TMPDIR=$(mktemp -d "$RUNNER_TEMP/vibress-rehearsal-parent.XXXXXXXX")
+          evidence="$RUNNER_TEMP/vibress-rehearsal-evidence"
+          mkdir -m 700 "$evidence"
+          rc=0
+          bash scripts/rehearsal/run-native-dry-run.sh "$RUNNER_TEMP/vibress-candidate.zip" "$GITHUB_WORKSPACE/pinned-installer" "$GITHUB_WORKSPACE/pinned-cli" "$EXPECTED_ARCH" "$APPROVED_KEY" "$APPROVAL_REFERENCE" > "$evidence/runner.log" 2>&1 || rc=$?
+          printf '%s\n' "$rc" > "$evidence/exit-code.txt"
+          # Retain only known non-secret evidence files, not the whole workspace.
+          shopt -s nullglob
+          roots=("$TMPDIR"/vibress-rehearsal-*)
+          if [[ ${#roots[@]} == 1 && -d ${roots[0]} && ! -L ${roots[0]} ]]; then
+            root=${roots[0]}
+            for name in approval-reference.txt host.txt integrity.json cosign.log preflight-en.log preflight-ar.log dry-run.log dry-run-existing.log result.json; do
+              if [[ -f "$root/$name" && ! -L "$root/$name" ]]; then cp -- "$root/$name" "$evidence/$name"; fi
+            done
+            i=0
+            for label in ordinary 'with spaces' 'hash#and%pct' 'مسار عربي'; do
+              i=$((i+1))
+              if [[ -d "$root/$label" && ! -L "$root/$label" && -f "$root/$label/smoke.json" && ! -L "$root/$label/smoke.json" ]]; then cp -- "$root/$label/smoke.json" "$evidence/smoke-$i.json"; fi
+            done
+          fi
+          if [[ $rc == 0 ]]; then
+            test -f "$evidence/result.json"
+            jq -e '.result == "REHEARSAL_SUBSET_PASSED" and .productionAcceptance == "NOT_RUN" and .deployed == false and .activated == false' "$evidence/result.json" >/dev/null
+          fi
+          exit "$rc"
+      - name: Retain rehearsal evidence (not production acceptance)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: isolated-rehearsal-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vibress-rehearsal-evidence/
+          if-no-files-found: warn
+          retention-days: 30
