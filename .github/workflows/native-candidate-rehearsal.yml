@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       approved_key_fingerprint:
-        description: Independently approved test public-key DER SHA-256
+        description: Owner-authorized independently authenticated test public-key DER SHA-256
         required: true
         type: string
       approval_reference:
@@ -46,12 +46,23 @@ jobs:
           [[ "$APPROVAL_REFERENCE" =~ ^[A-Za-z0-9._:/#-]{1,300}$ ]]
           [[ $(uname -s) == Linux && $EUID != 0 ]]
           case "$(uname -m):$EXPECTED_ARCH" in x86_64:amd64|aarch64:arm64) ;; *) exit 2 ;; esac
-          # Input equality is not authority: the protected environment reviewer
-          # must independently verify the decision and artifact/key identity.
+          # Input equality is not authority; the owner-only admission gate below is mandatory.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Enforce owner-only, time-bounded solo rehearsal admission
+        env:
+          SOLO_AUTHORIZATION: ${{ vars.VIBRESS_SOLO_REHEARSAL_AUTHORIZATION }}
+          APPROVED_KEY: ${{ inputs.approved_key_fingerprint }}
+          APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+        run: |
+          set -euo pipefail
+          umask 077
+          admission=$(python3 -I -B scripts/rehearsal/check_solo_admission.py)
+          evidence="$RUNNER_TEMP/vibress-rehearsal-evidence"
+          mkdir -m 700 "$evidence"
+          printf '%s\n' "$admission" > "$evidence/admission.json"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: vibress/installer
@@ -90,7 +101,7 @@ jobs:
           export TMPDIR
           TMPDIR=$(mktemp -d "$RUNNER_TEMP/vibress-rehearsal-parent.XXXXXXXX")
           evidence="$RUNNER_TEMP/vibress-rehearsal-evidence"
-          mkdir -m 700 "$evidence"
+          test -f "$evidence/admission.json"
           rc=0
           bash scripts/rehearsal/run-native-dry-run.sh "$RUNNER_TEMP/vibress-candidate.zip" "$GITHUB_WORKSPACE/pinned-installer" "$GITHUB_WORKSPACE/pinned-cli" "$EXPECTED_ARCH" "$APPROVED_KEY" "$APPROVAL_REFERENCE" > "$evidence/runner.log" 2>&1 || rc=$?
           printf '%s\n' "$rc" > "$evidence/exit-code.txt"
