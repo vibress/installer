@@ -18,6 +18,11 @@ Core builds and signs artifacts; this repository owns onboarding, version select
 
 Source-based self-hosting remains supported through Core's documented path. No bootstrap executable is provided by this foundation.
 
+## Stripe-free installation & single release-signing authority
+
+- **Single release-signing authority:** Core (`vibress/vibress`, via `scripts/install.sh` and `.github/workflows/ghcr-publish.yml`) is the sole authority for building, packaging, and signing release bundles (`vibress-release-descriptor.json`, `.sig`, `.pem`, `vibress-dist-v<VERSION>.tar.gz`, and `SHA256SUMS`). `vibress/installer` keeps `scripts/install.sh` authoritative in Core, pins verification to Core's keyless Cosign publisher identity, and never forks signing logic or adds a signature-bypass mode.
+- **Stripe-free installation (zero synthetic credentials):** Standard CMS and free-membership installations require **zero Stripe credentials**. Core's `scripts/install.sh` generates `.env` without any `STRIPE_*` variables, and `infrastructure/env.prod.example` leaves `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` empty by default. Neither `vibress/installer` nor Core injects synthetic or placeholder billing keys; if an operator later opts into paid Stripe subscriptions, partial or test-mode credentials fail closed at startup.
+
 ## Download-only delivery seam (preview)
 
 The candidate Core publisher places `scripts/install.sh` within the signed

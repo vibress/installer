@@ -37,6 +37,9 @@ Continue only with the approved release's installation instructions. No signed
 release has been confirmed available under this contract. Actual bootstrap
 trust, current release authority, safe extraction and full-stack installation
 remain separate gates. Node.js is not required for this preparation tool.
+Prepared installations are **Stripe-free by default** (zero synthetic billing
+credentials are generated or required) and remain governed solely by Core's
+single release-signing authority.
 
 [العربية](PREPARE_INSTALL.ar.md) · [Release readiness](READINESS.md)
 
