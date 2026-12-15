@@ -11,10 +11,16 @@ staging parent with trusted ancestors. See [preflight](PREFLIGHT.md) and
 [release staging](FETCH_RELEASE.md) for the full tool requirements and limits.
 The entrypoint enables `--prepare-release` so missing staging dependencies are reported before download.
 
-Obtain the exact stable release version, source revision and descriptor
+Obtain the exact approved release version, source revision and descriptor
 SHA-256 from an independently authenticated, current owner-approved record;
-confirm that the approval is not revoked. The placeholders below are not
-defaults or a claim that a compatible release is available.
+confirm that the approval is not revoked. Core's current early-development
+target is `0.2.0` (an intentional SemVer reset from legacy pre-GA `1.2.0-rc.*`
+candidates; historical published releases such as `v1.1.0` and `v1.2.0-rc.1`
+remain immutable records and must never be disguised as `0.2.0`). Because
+SemVer sorters treat `1.x` as higher than `0.2.0`, never auto-select stale
+`1.x` tags—always pass an explicit pinned `--version`, `--revision`, and
+`--descriptor-sha256`. The placeholders below are not defaults or a claim that
+a compatible release is available.
 
 ```sh
 mkdir -m 700 "$HOME/vibress-release-staging"
