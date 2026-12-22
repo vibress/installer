@@ -90,6 +90,17 @@ def inspect_bundle(data, compose_pin):
     return found['scripts/install.sh']
 
 
+def cosign_verify_flags():
+    proc = subprocess.run(['cosign', 'version'], capture_output=True, text=True, timeout=30)
+    match = re.search(r'^GitVersion:\s+(v(\d+)\.\d+\.\d+(?:[+-].*)?)$', proc.stdout, re.MULTILINE)
+    if proc.returncode != 0 or not match:
+        raise ValueError('Unsupported or unparseable cosign version. Supported versions: v2.x (tested v2.6.1) and v3.x (tested v3.1.5).')
+    major = int(match.group(2))
+    if major not in (2, 3):
+        raise ValueError(f'Unsupported cosign version ({match.group(1)}). Supported versions: v2.x (tested v2.6.1) and v3.x (tested v3.1.5).')
+    return ['--new-bundle-format=false'] if major >= 3 else []
+
+
 def prepare(stage, parent, version, revision, pin):
     require(len(version) <= 40 and re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version, re.ASCII), 'Expected stable release version')
     require(re.fullmatch(r'[0-9a-f]{40}', revision) and re.fullmatch(r'[0-9a-f]{64}', pin), 'Expected independent release pins')
@@ -109,7 +120,8 @@ def prepare(stage, parent, version, revision, pin):
         for name, data in assets.items():
             (output / name).write_bytes(data)
             (output / name).chmod(0o600)
-        subprocess.run(['cosign', 'verify-blob', '--certificate', str(output / (DESCRIPTOR + '.pem')),
+        subprocess.run(['cosign', 'verify-blob', *cosign_verify_flags(),
+                        '--certificate', str(output / (DESCRIPTOR + '.pem')),
                         '--signature', str(output / (DESCRIPTOR + '.sig')), '--certificate-identity', SIGNER,
                         '--certificate-oidc-issuer', ISSUER, str(output / DESCRIPTOR)],
                        check=True, timeout=120, stdout=sys.stderr)

@@ -67,25 +67,47 @@ class BootstrapTests(unittest.TestCase):
         return b.prepare(self.stage, self.parent, self.version, self.revision, self.pin)
 
     def reject(self, message):
-        with patch.object(b.subprocess, 'run'):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign()):
             with self.assertRaisesRegex(ValueError, message):
                 self.prepare()
         self.assertEqual(list(self.parent.iterdir()), [])
 
+    def fake_cosign(self, version='v2.6.1', verify_side_effect=None):
+        def runner(args, **kwargs):
+            if args[:2] == ['cosign', 'version']:
+                return subprocess.CompletedProcess(args, 0, stdout=f'GitVersion:    {version}\n', stderr='')
+            if verify_side_effect is not None:
+                raise verify_side_effect
+            return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
+        return runner
+
     def test_success_no_execution(self):
-        with patch.object(b.subprocess, 'run') as verify:
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign('v2.6.1')) as verify:
             output = self.prepare()
         args = verify.call_args.args[0]
         self.assertEqual(args[:2], ['cosign', 'verify-blob'])
+        self.assertNotIn('--new-bundle-format=false', args)
         self.assertIn(b.SIGNER, args)
         self.assertIn(b.ISSUER, args)
-        self.assertEqual(verify.call_count, 1)
+        self.assertEqual(verify.call_count, 2)
         self.assertEqual((output / 'bootstrap-install.sh').read_bytes(), self.files['scripts/install.sh'])
         self.assertEqual((output / self.archive).read_bytes(), self.bundle)
         self.assertEqual(len(list(output.iterdir())), 6)
         self.assertEqual(output.stat().st_mode & 0o777, 0o700)
         self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in output.iterdir()))
         self.assertEqual((output / 'SHA256SUMS').read_text(), f'{b.digest(self.bundle)}  {self.archive}\n{self.pin}  {b.DESCRIPTOR}\n')
+
+    def test_cosign_v3_passes_legacy_bundle_flag(self):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign('v3.1.5')) as verify:
+            self.prepare()
+        args = verify.call_args.args[0]
+        self.assertEqual(args[:3], ['cosign', 'verify-blob', '--new-bundle-format=false'])
+
+    def test_unsupported_cosign_version_rejected(self):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign('v4.0.0')):
+            with self.assertRaisesRegex(ValueError, 'Unsupported cosign version'):
+                self.prepare()
+        self.assertEqual(list(self.parent.iterdir()), [])
 
     def test_wrong_pin(self):
         self.pin = '0' * 64
@@ -138,7 +160,7 @@ class BootstrapTests(unittest.TestCase):
         self.reject('Expanded bundle limit')
 
     def test_signature_failure_cleans_copy(self):
-        with patch.object(b.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, ['cosign'])):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign(verify_side_effect=subprocess.CalledProcessError(1, ['cosign']))):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.prepare()
         self.assertEqual(list(self.parent.iterdir()), [])
@@ -163,7 +185,7 @@ class BootstrapTests(unittest.TestCase):
         self.reject('Duplicate descriptor key')
 
     def test_signature_timeout_cleans_copy(self):
-        with patch.object(b.subprocess, 'run', side_effect=subprocess.TimeoutExpired(['cosign'], 120)):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign(verify_side_effect=subprocess.TimeoutExpired(['cosign'], 120))):
             with self.assertRaises(subprocess.TimeoutExpired):
                 self.prepare()
         self.assertEqual(list(self.parent.iterdir()), [])
@@ -179,7 +201,7 @@ class BootstrapTests(unittest.TestCase):
         subprocess.run(['tar', '-C', str(source), '-czf', str(archive), '.'], check=True)
         self.bundle = archive.read_bytes()
         self.write_assets()
-        with patch.object(b.subprocess, 'run'):
+        with patch.object(b.subprocess, 'run', side_effect=self.fake_cosign()):
             self.assertEqual((self.prepare() / 'bootstrap-install.sh').read_bytes(), self.files['scripts/install.sh'])
 
 
