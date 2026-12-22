@@ -7,7 +7,11 @@ not infer a release approval from a tag, PR, workflow run, or this repository.
 ## Requirements and trust
 
 Use a reviewed copy of this helper on a trusted Linux host. It requires Bash,
-curl, Cosign, jq, and standard GNU coreutils. It does not require Node.js,
+curl, Cosign (`v2.x` tested with `v2.6.1`, or `v3.x` tested with `v3.1.5`;
+unsupported versions are rejected), jq, and standard GNU coreutils. On Cosign
+`v3.x`, legacy detached certificate/signature verification explicitly passes
+`--new-bundle-format=false` while preserving Fulcio issuer, certificate
+identity, and Rekor transparency verification. It does not require Node.js,
 Docker, a source build, or elevated permissions for staging. Run
 [preflight](PREFLIGHT.md) separately before installing. The destination must be
 an existing private directory owned by the caller, with trusted ancestors.

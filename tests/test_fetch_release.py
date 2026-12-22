@@ -34,7 +34,7 @@ class FetchTests(unittest.TestCase):
                         tag='v1.2.0', revision=REV,
                         distBundleSha256='sha256:' + hashlib.sha256(self.bundle).hexdigest())
         self.write_descriptor()
-        for name in ('jq', 'sha256sum', 'mktemp', 'rm', 'wc', 'chmod', 'stat'):
+        for name in ('jq', 'sha256sum', 'mktemp', 'rm', 'wc', 'chmod', 'stat', 'awk'):
             actual = shutil.which(name)
             self.assertIsNotNone(actual, f'test prerequisite {name}')
             (self.bin / name).symlink_to(actual)
@@ -53,6 +53,10 @@ pathlib.Path(args[args.index('--output')+1]).write_bytes(asset.read_bytes())
 ''')
         self.stub('cosign', '''import json, os, sys
 args=sys.argv[1:]
+if args and args[0]=='version':
+    ver = os.environ.get('COSIGN_VERSION', 'v2.6.1')
+    print(f'GitVersion:    {ver}')
+    sys.exit(0)
 with open(os.environ['CALLS'],'a') as f: f.write(json.dumps(['cosign',*args])+'\\n')
 assert args[0]=='verify-blob'
 assert args[args.index('--certificate-identity')+1]=='https://github.com/vibress/vibress/.github/workflows/ghcr-publish.yml@refs/heads/main'
@@ -184,6 +188,30 @@ sys.exit(int(os.environ.get('COSIGN_EXIT','0')))
         self.assertIn('تم التحقق',b.stderr)
         self.assertEqual((old/'keep').read_text(),'existing')
         self.assertEqual(len(list(self.output.iterdir())),3)
+
+    def test_cosign_v2_omits_new_bundle_format_flag(self):
+        result = self.run_check(env=dict(self.env, COSIGN_VERSION='v2.6.1'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cosign_calls = [e for e in self.events() if e[0] == 'cosign']
+        self.assertEqual(len(cosign_calls), 1)
+        self.assertNotIn('--new-bundle-format=false', cosign_calls[0])
+
+    def test_cosign_v3_passes_new_bundle_format_false(self):
+        result = self.run_check(env=dict(self.env, COSIGN_VERSION='v3.1.5'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cosign_calls = [e for e in self.events() if e[0] == 'cosign']
+        self.assertEqual(len(cosign_calls), 1)
+        self.assertIn('--new-bundle-format=false', cosign_calls[0])
+
+    def test_unsupported_cosign_version_rejected(self):
+        for bad_ver in ('v1.13.1', 'v4.0.0', 'unknown'):
+            with self.subTest(bad_ver=bad_ver):
+                self.assert_failure(
+                    self.run_check(env=dict(self.env, COSIGN_VERSION=bad_ver)),
+                    'Unsupported cosign version',
+                    4,
+                )
+        self.assertEqual(self.events(), [])
 
 
 if __name__ == '__main__':
