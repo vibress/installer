@@ -56,7 +56,7 @@ Validation: `bash -n bin/vibress-preflight` and
 Core GitHub Releases into a new private directory. It requires an independently
 authenticated descriptor SHA-256 and exact source revision, verifies the Cosign
 signer, checks the signed metadata and archive digest, and never extracts or
-executes downloaded files. It requires curl, Cosign, jq and GNU coreutils.
+executes downloaded files. It requires curl, Cosign, jq, and standard coreutils (GNU or macOS BSD).
 
 See [English staging guide](docs/FETCH_RELEASE.md) or [الدليل العربي](docs/FETCH_RELEASE.ar.md).
 No compatible signed release is confirmed available yet. This is not a
