@@ -63,13 +63,11 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(p.returncode, 4)
         self.assertIn('Missing release staging prerequisite: jq', p.stderr)
 
-    def test_prepare_requires_sha256sum_but_standalone_allows_shasum(self):
+    def test_prepare_and_standalone_allow_shasum_without_sha256sum(self):
         (self.tools / 'sha256sum').unlink()
         self.stub('shasum', 'exit 0')
         self.assertEqual(self.run_check().returncode, 0)
-        p = self.run_check('--prepare-release')
-        self.assertEqual(p.returncode, 4)
-        self.assertIn('Missing release staging prerequisite: sha256sum', p.stderr)
+        self.assertEqual(self.run_check('--prepare-release').returncode, 0)
 
     def test_missing_timeout_never_queries_docker(self):
         (self.tools / 'timeout').unlink()
@@ -112,8 +110,13 @@ class PreflightTests(unittest.TestCase):
         self.stub('uname', 'case "$1" in -s) echo Linux;; -m) echo aarch64;; esac')
         self.assertEqual(self.run_check().returncode, 0)
 
-    def test_non_linux(self):
+    def test_macos_darwin_arm64_supported(self):
         self.stub('uname', 'case "$1" in -s) echo Darwin;; -m) echo arm64;; esac')
+        self.stub('sysctl', 'echo 8589934592')
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_unsupported_os(self):
+        self.stub('uname', 'case "$1" in -s) echo FreeBSD;; -m) echo amd64;; esac')
         self.assertEqual(self.run_check().returncode, 4)
 
     def test_old_compose(self):

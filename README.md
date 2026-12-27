@@ -35,11 +35,12 @@ bash bin/vibress-preflight --lang ar --dir /opt/vibress
 ```
 
 The checker does not install packages, download code, create an installation
-folder, or start containers. It checks Linux host architecture, local tools,
-Docker Engine reachability and Compose, the target filesystem and reported host
-RAM. Docker queries use the configured Docker context. A passing result is not
-release approval, production sizing guidance, or a guarantee that an install
-will succeed. No Node.js is needed by this checker.
+folder, or start containers. It checks Linux and macOS (AMD64/ARM64) host
+architecture, local tools (with actionable Homebrew/package-manager hints),
+Docker Engine reachability and Compose (Docker Desktop on macOS), the target
+filesystem and reported host RAM. Docker queries use the configured Docker
+context. A passing result is not release approval, production sizing guidance,
+or a guarantee that an install will succeed. No Node.js is needed by this checker.
 
 See [English preflight guide](docs/PREFLIGHT.md) or [الدليل العربي](docs/PREFLIGHT.ar.md).
 The optional local installer digest check requires an independently authenticated
@@ -55,7 +56,7 @@ Validation: `bash -n bin/vibress-preflight` and
 Core GitHub Releases into a new private directory. It requires an independently
 authenticated descriptor SHA-256 and exact source revision, verifies the Cosign
 signer, checks the signed metadata and archive digest, and never extracts or
-executes downloaded files. It requires curl, Cosign, jq and GNU coreutils.
+executes downloaded files. It requires curl, Cosign, jq, and standard coreutils (GNU or macOS BSD).
 
 See [English staging guide](docs/FETCH_RELEASE.md) or [الدليل العربي](docs/FETCH_RELEASE.ar.md).
 No compatible signed release is confirmed available yet. This is not a
