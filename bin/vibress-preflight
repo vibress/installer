@@ -76,7 +76,9 @@ case "$arch" in x86_64|amd64|aarch64|arm64) pass "Architecture: $arch" ;; *) fai
 for tool in docker openssl curl cosign tar awk sed grep tr head df; do
   if command -v "$tool" >/dev/null 2>&1; then pass "$tool"; else fail "Missing: $tool ($(install_hint "$tool"))"; fi
 done
+timeout_available=0
 if command -v timeout >/dev/null 2>&1 || command -v gtimeout >/dev/null 2>&1 || command -v perl >/dev/null 2>&1; then
+  timeout_available=1
   pass 'timeout helper available'
 else
   fail "Missing: timeout ($(install_hint coreutils))"
@@ -93,7 +95,7 @@ if ((prepare_release)); then
   done
   if [[ -n "$hash_tool" ]]; then pass "Release staging SHA-256: $hash_tool"; fi
 fi
-if command -v docker >/dev/null 2>&1; then
+if ((timeout_available)) && command -v docker >/dev/null 2>&1; then
   # These are read-only Docker queries; they use the operator's configured context.
   if engine=$(run_with_timeout 10 docker info --format '{{.ServerVersion}}' 2>/dev/null) && [[ "$engine" =~ ^([0-9]+)\. ]] && ((10#${BASH_REMATCH[1]} >= 24)); then
     pass 'Docker Engine >= 24 reachable'
